@@ -1,0 +1,12 @@
+manifest_version: "0"
+name: kinspace
+integrity:
+  network_seed: null
+  properties: null
+  zomes:
+    - name: files_integrity
+      path: ../../target/wasm32-unknown-unknown/release/kinspace_integrity.wasm
+coordinator:
+  zomes:
+    - name: files
+      path: ../../target/wasm32-unknown-unknown/release/kinspace_files.wasm
