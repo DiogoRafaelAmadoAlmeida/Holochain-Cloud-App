@@ -2,3 +2,4 @@
 .sites-checkout-*/
 node_modules/
 .sites-runtime/
+/happ/target/
