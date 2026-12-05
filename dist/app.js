@@ -26,7 +26,10 @@
     folders: readJSON(FOLDERS_KEY, []),
     db: null,
     previewUrl: null,
-    menuFileId: null
+    menuFileId: null,
+    conductor: null,
+    syncState: "offline",
+    dhtFiles: []
   };
   var dialog = document.getElementById("appDialog");
   var viewRoot = document.getElementById("viewRoot");
@@ -244,15 +247,24 @@
     var bytesTotal = state.files.filter(function (file) { return !file.demo; }).reduce(function (sum, file) { return sum + (file.size || 0); }, 0);
     return '<div class="stat-grid"><div class="stat-card"><span class="stat-icon">▤</span><span><strong>' + state.files.length + '</strong><small>Files in this demo</small></span></div><div class="stat-card"><span class="stat-icon">◫</span><span><strong>' + state.spaces.length + '</strong><small>Spaces in this demo</small></span></div><div class="stat-card"><span class="stat-icon">⌂</span><span><strong>' + bytes(bytesTotal) + '</strong><small>Uploaded here · ' + personalCount + " personal</small></span></div></div>";
   }
+  function dhtPanelHTML() {
+    if (!state.conductor) return "";
+    var rows = state.dhtFiles.map(function (item) {
+      var file = item.metadata || item;
+      var owner = file.owner ? String(file.owner).slice(0, 12) + "…" : "Agent";
+      return '<article class="activity-item"><span class="activity-bullet">◈</span><div><strong>' + escapeHTML(file.name || "Shared file") + '</strong><p>' + escapeHTML(file.mime_type || "application/octet-stream") + " · " + bytes(file.size) + " · " + escapeHTML(owner) + (file.space_id ? " · " + escapeHTML(file.space_id) : "") + '</p><p class="dht-hash">' + escapeHTML(file.content_hash || "") + '</p></div><span class="demo-tag">DHT</span></article>';
+    }).join("");
+    return '<section class="dht-panel"><div class="section-heading"><div><h2>Public Holochain DHT records</h2><p>Validated metadata records from your connected Kinspace cell. File bytes are not replicated.</p></div><span class="space-file-count">' + state.dhtFiles.length + " records</span></div>" + (rows ? '<div class="activity-list">' + rows + '</div>' : '<div class="empty-state"><strong>No published file metadata yet</strong><span>Choose Add to a space on one of your uploaded files to publish its metadata.</span></div>') + '</section>';
+  }
   function overviewHTML() {
     return '<section class="hero-panel"><div class="hero-copy"><span class="hero-kicker"><b></b> HOLOCHAIN APP CONCEPT · LOCAL DEMO</span><h2>Files that move with their people.</h2><p>Kinspace explores a different shape for cloud storage: shared spaces are formed around participating agents, with the app deciding what each space makes public.</p><div class="hero-actions"><button class="button button-mint" data-action="new-space">Create a space</button><button class="hero-link" data-action="network-model">Explore the Holochain model</button></div></div><div class="hero-art" aria-hidden="true"><div class="orbit"><span class="orbit-core">◈</span><span class="orbit-node n1">A</span><span class="orbit-node n2">M</span><span class="orbit-node n3">R</span><span class="orbit-node n4">S</span><span class="orbit-label">sample agents · not connected</span></div></div></section>' +
-      statsHTML() + spacesStrip() + filePanel("Recent files", { upload: true });
+      statsHTML() + spacesStrip() + filePanel("Recent files", { upload: true }) + dhtPanelHTML();
   }
   function filesPageHTML() {
     if (state.page === "files" && !state.selectedSpace && !state.folderId) return overviewHTML();
     var title = state.page === "shared" ? "Shared files" : state.page === "starred" ? "Starred files" : currentTitle();
     var info = state.page === "shared" ? '<div class="info-strip"><span class="info-strip-icon">◉</span><span><strong>Sample shared files.</strong> In a connected app, access would follow the membership and validation rules defined by its DNA.</span></div>' : "";
-    return info + filePanel(title, { breadcrumb: state.page === "files", upload: state.page === "files" });
+    return info + filePanel(title, { breadcrumb: state.page === "files", upload: state.page === "files" }) + (state.page === "files" ? dhtPanelHTML() : "");
   }
   function spacesPageHTML() {
     var visibleSpaces = state.spaces.filter(function (space) {
@@ -283,6 +295,15 @@
       button.classList.toggle("active", button.getAttribute("data-page") === state.page && !state.selectedSpace);
     });
     document.getElementById("sharedCount").textContent = String(state.files.filter(function (file) { return file.shared; }).length);
+    var status = document.getElementById("conductorStatus");
+    var workspaceMode = document.getElementById("workspaceMode");
+    var connectorButton = document.querySelector('[data-action="connect-conductor"]');
+    if (status) status.textContent = state.conductor ? "Connected · " + state.dhtFiles.length + " DHT records" : "Not connected";
+    if (workspaceMode) workspaceMode.textContent = state.conductor ? "Holochain connected" : "Browser demo";
+    if (connectorButton) {
+      connectorButton.textContent = state.conductor ? "Refresh DHT records" : "Connect conductor";
+      connectorButton.setAttribute("data-action", state.conductor ? "refresh-dht" : "connect-conductor");
+    }
     viewRoot.innerHTML = state.page === "spaces" ? spacesPageHTML() : state.page === "activity" ? activityPageHTML() : filesPageHTML();
   }
   function toast(message) {
@@ -303,7 +324,7 @@
     var description = kind === "folder" ? "Keep related files together in this browser." : kind === "space" ? "Create a local sample space for this demo." : kind === "rename" ? "Update the name shown in your browser." : "Choose where this file should appear in the demo.";
     var label = kind === "space" ? "Space name" : kind === "rename" ? "File name" : kind === "share" ? "Choose a space" : "Folder name";
     var input = kind === "share" ? '<select class="dialog-select" name="spaceId" required>' + state.spaces.map(function (space) { return '<option value="' + escapeHTML(space.id) + '">' + escapeHTML(space.name) + "</option>"; }).join("") + "</select>" : '<input class="dialog-input" name="name" required maxlength="90" value="' + escapeHTML(options.value || "") + '" placeholder="' + (kind === "space" ? "e.g. Research circle" : kind === "folder" ? "e.g. References" : "File name") + '">';
-    var warning = kind === "share" ? '<div class="dialog-warning"><b>ⓘ</b><span>Demo only: this changes local labels. It does not send an invitation or sync file data to another agent.</span></div>' : kind === "space" ? '<p class="dialog-help">This creates a local demo record. It does not create Holochain membership.</p>' : "";
+    var warning = kind === "share" ? '<div class="dialog-warning"><b>ⓘ</b><span>' + (state.conductor ? 'This publishes the filename, file size, content hash, and space label to the public DHT. File bytes are not sent.' : 'Local demo only until a Holochain conductor is connected. No invitation is sent.') + '</span></div>' : kind === "space" ? '<p class="dialog-help">This creates a local demo record. It does not create Holochain membership.</p>' : "";
     var body = '<form id="actionForm" data-kind="' + kind + '"><label class="dialog-label">' + label + "</label>" + input + warning + '<div class="dialog-footer"><button type="button" class="button button-quiet" data-action="close-dialog">Cancel</button><button type="submit" class="button button-primary">' + (kind === "rename" ? "Save name" : kind === "share" ? "Add to space" : "Create") + "</button></div></form>";
     dialogFrame(title, description, body);
   }
@@ -315,6 +336,52 @@
       '<div class="dialog-warning"><b>!</b><span>The sample spaces and collaborators in this demo are illustrative. No content is being replicated to other agents.</span></div>' +
       '<div class="model-dialog-links"><a href="https://developer.holochain.org/build/working-with-data/" target="_blank" rel="noreferrer">Holochain data model ↗</a><a href="https://developer.holochain.org/concepts/4_dht/" target="_blank" rel="noreferrer">How the DHT works ↗</a></div>';
     dialogFrame("A Holochain-shaped storage model", "The production integration boundary behind this interface.", body);
+  }
+  function openConductorDialog() {
+    var paired = Boolean(window.__HC_LAUNCHER_ENV__ || window.__HC_APP_WS_URL__);
+    var body = '<div class="model-dialog-intro"><span class="info-strip-icon">◈</span><span><strong>' + (paired ? "Holochain runtime detected." : "This page has no local conductor runtime.") + '</strong> Connect from a UI served by a Holochain runtime with Kinspace installed. The app WebSocket is local to that device.</span></div>' +
+      '<p class="dialog-help">The connector uses @holochain/client 0.21, aligned to the released Holochain 0.7 series. A matching Kinspace DNA must be installed. Only file metadata is published; file bytes remain in browser storage.</p>' +
+      '<div class="dialog-footer"><button type="button" class="button button-quiet" data-action="close-dialog">Cancel</button><button type="button" class="button button-primary" data-action="do-connect">Connect runtime</button></div>';
+    dialogFrame("Connect Holochain", "Connect this UI to its local app interface.", body);
+  }
+  function connectConductor() {
+    var button = dialog.querySelector('[data-action="do-connect"]');
+    if (button) { button.disabled = true; button.textContent = "Connecting…"; }
+    window.KinspaceHolochain.connect().then(function (connection) {
+      return connection.listFiles().then(function (files) {
+        state.dhtFiles = files;
+        state.conductor = connection;
+        return connection;
+      }).catch(function (error) {
+        connection.close();
+        throw error;
+      });
+    }).then(function (connection) {
+      dialog.close();
+      render();
+      toast("Connected to " + (connection.appId || "Kinspace") + ". DHT file records: " + state.dhtFiles.length + ".");
+    }).catch(function (error) {
+      if (button) { button.disabled = false; button.textContent = "Try connection again"; }
+      var detail = error && error.message ? error.message : "No matching local hApp runtime was found.";
+      toast("Could not connect: " + detail);
+    });
+  }
+  function refreshDht() {
+    state.conductor.listFiles().then(function (files) {
+      state.dhtFiles = files;
+      render();
+      toast("Loaded " + files.length + " public DHT file records.");
+    }).catch(function (error) { toast("DHT read failed: " + (error.message || "check the conductor")); });
+  }
+  function hashLocalBlob(fileId) {
+    return readBlob(fileId).then(function (blob) {
+      if (!blob) throw new Error("File bytes are not available in this browser.");
+      return blob.arrayBuffer();
+    }).then(function (buffer) {
+      return crypto.subtle.digest("SHA-256", buffer);
+    }).then(function (digest) {
+      return "sha256:" + Array.from(new Uint8Array(digest)).map(function (byte) { return byte.toString(16).padStart(2, "0"); }).join("");
+    });
   }
   function openPreview(file) {
     readBlob(file.id).then(function (blob) {
@@ -395,6 +462,9 @@
     if (action === "new-folder") { openForm("folder"); return; }
     if (action === "new-space") { openForm("space"); return; }
     if (action === "network-model") { openModel(); return; }
+    if (action === "connect-conductor") { openConductorDialog(); return; }
+    if (action === "refresh-dht") { refreshDht(); return; }
+    if (action === "do-connect") { connectConductor(); return; }
     if (action === "close-dialog") { dialog.close(); resetDialogPosition(); return; }
     if (action === "mobile-menu") { document.getElementById("sidebar").classList.toggle("open"); document.getElementById("mobileScrim").classList.toggle("visible"); return; }
     if (action === "root-folder") { state.folderId = null; render(); return; }
@@ -453,7 +523,7 @@
     if (state.previewUrl) { URL.revokeObjectURL(state.previewUrl); state.previewUrl = null; }
     resetDialogPosition();
   });
-  dialog.addEventListener("submit", function (event) {
+  dialog.addEventListener("submit", async function (event) {
     if (event.target.id !== "actionForm") return;
     event.preventDefault();
     var form = event.target;
@@ -475,8 +545,23 @@
     }
     if (kind === "share" && state.shareFileId) {
       var shared = getFile(state.shareFileId);
-      if (shared) { shared.spaceId = String(data.get("spaceId")); shared.shared = true; shared.modified = Date.now(); }
-      state.shareFileId = null; saveState(); dialog.close(); render(); toast("Added to a sample space. No invitation was sent.");
+      if (shared) {
+        shared.spaceId = String(data.get("spaceId")); shared.shared = true; shared.modified = Date.now();
+        if (state.conductor && !shared.demo) {
+          try {
+            var metadata = { name: shared.name, mime_type: shared.mime || "application/octet-stream", size: shared.size, content_hash: await hashLocalBlob(shared.id), space_id: shared.spaceId };
+            await state.conductor.publishFile(metadata);
+            state.dhtFiles = await state.conductor.listFiles();
+            toast("File metadata published to the public Holochain DHT. Bytes remain on this device.");
+          } catch (error) {
+            shared.shared = false; shared.spaceId = null;
+            toast("DHT publish failed: " + (error.message || "check the installed DNA"));
+          }
+        } else {
+          toast(shared.demo ? "Sample record only; nothing was published." : "Added locally. Connect Holochain to publish metadata.");
+        }
+      }
+      state.shareFileId = null; saveState(); dialog.close(); render();
     }
   });
   fileInput.addEventListener("change", function () { uploadFiles(fileInput.files); fileInput.value = ""; });

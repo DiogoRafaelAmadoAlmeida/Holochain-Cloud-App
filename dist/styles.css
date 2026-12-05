@@ -74,6 +74,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(47, 134, 97,
 .network-card p { margin: 4px 0 11px; color: #90a49a; font-size: 11px; }
 .network-card button { padding: 0; border: 0; color: #aae4bf; background: none; font-size: 11px; font-weight: 600; }
 .network-card button span { margin-left: 3px; font-size: 14px; }
+.dht-panel { margin-top: 20px; padding: 20px; border: 1px solid #dfe7e2; border-radius: 12px; background: #fff; }
+.dht-panel .section-heading { margin-bottom: 14px; }
+.dht-hash { overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; }
 .profile-button { width: 100%; display: flex; align-items: center; gap: 9px; margin-top: 14px; padding: 10px 4px 2px; border: 0; border-top: 1px solid rgba(255,255,255,.1); color: #f1f5f2; background: none; text-align: left; }
 .profile-avatar { width: 29px; height: 29px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.22); border-radius: 50%; color: #16392e; background: #a9e3be; font: 700 12px "Manrope", sans-serif; }
 .profile-button strong, .profile-button small { display: block; }

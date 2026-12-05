@@ -8,6 +8,7 @@
     <title>Kinspace — your files, with your people</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/styles.css">
+    <script defer src="/holochain-adapter.js"></script>
     <script defer src="/app.js"></script>
   </head>
   <body>
@@ -19,7 +20,7 @@
         </a>
         <div class="workspace-label">
           <span class="workspace-avatar">K</span>
-          <span><strong>My workspace</strong><small>Browser demo</small></span>
+          <span><strong>My workspace</strong><small id="workspaceMode">Browser demo</small></span>
           <span class="chevron" aria-hidden="true">⌄</span>
         </div>
         <nav class="primary-nav" aria-label="Main navigation">
@@ -40,8 +41,8 @@
           <div class="network-card">
             <div class="network-card-top"><span class="network-icon">⌘</span><span class="offline-dot"></span></div>
             <strong>Holochain runtime</strong>
-            <p>Not connected</p>
-            <button data-action="network-model">See how it fits <span aria-hidden="true">↗</span></button>
+            <p id="conductorStatus">Not connected</p>
+            <button data-action="connect-conductor">Connect conductor <span aria-hidden="true">↗</span></button>
           </div>
           <button class="profile-button" data-action="profile">
             <span class="profile-avatar">A</span>
@@ -72,7 +73,7 @@
         <section class="workspace-content" id="viewRoot" aria-live="polite"></section>
         <footer class="page-footer">
           <span><span class="footer-mark">◈</span> Kinspace is an independent Holochain app concept.</span>
-          <span>Demo data stays in this browser. Live agent sync is not connected.</span>
+          <span id="footerStorageStatus">File bytes stay in this browser. DHT metadata publishes only when connected.</span>
         </footer>
       </main>
     </div>
