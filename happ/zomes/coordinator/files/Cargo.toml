@@ -1,0 +1,12 @@
+[package]
+name = "kinspace_files"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+hdk = { workspace = true }
+kinspace_integrity = { package = "kinspace_integrity", path = "../../integrity/files" }
+serde = { workspace = true }
