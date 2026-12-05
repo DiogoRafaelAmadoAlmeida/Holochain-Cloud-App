@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f8f7">
+    <meta name="description" content="Kinspace is an agent-centric file space concept for Holochain.">
+    <title>Kinspace — your files, with your people</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/styles.css">
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <a class="brand" href="#" aria-label="Kinspace home">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span>kinspace</span>
+        </a>
+        <div class="workspace-label">
+          <span class="workspace-avatar">K</span>
+          <span><strong>My workspace</strong><small>Browser demo</small></span>
+          <span class="chevron" aria-hidden="true">⌄</span>
+        </div>
+        <nav class="primary-nav" aria-label="Main navigation">
+          <p class="nav-caption">WORKSPACE</p>
+          <button class="nav-item active" data-page="files"><span class="nav-icon">▦</span><span>My files</span><kbd>⌘ 1</kbd></button>
+          <button class="nav-item" data-page="shared"><span class="nav-icon">◉</span><span>Shared with me</span><span class="nav-count" id="sharedCount">2</span></button>
+          <button class="nav-item" data-page="starred"><span class="nav-icon">☆</span><span>Starred</span></button>
+          <button class="nav-item" data-page="spaces"><span class="nav-icon">◫</span><span>Spaces</span></button>
+          <button class="nav-item" data-page="activity"><span class="nav-icon">◷</span><span>Activity</span></button>
+        </nav>
+        <div class="sidebar-spaces">
+          <div class="sidebar-section-heading"><span>YOUR SPACES</span><button class="icon-button sidebar-add" data-action="new-space" aria-label="Create a space">+</button></div>
+          <button class="space-link" data-space="studio"><span class="space-dot mint"></span><span>Hearth Studio</span><span class="space-member-count">3</span></button>
+          <button class="space-link" data-space="commons"><span class="space-dot violet"></span><span>Open Source Commons</span><span class="space-member-count">5</span></button>
+          <button class="space-link" data-space="garden"><span class="space-dot amber"></span><span>Garden Notes</span><span class="space-member-count">2</span></button>
+        </div>
+        <div class="sidebar-bottom">
+          <div class="network-card">
+            <div class="network-card-top"><span class="network-icon">⌘</span><span class="offline-dot"></span></div>
+            <strong>Holochain runtime</strong>
+            <p>Not connected</p>
+            <button data-action="network-model">See how it fits <span aria-hidden="true">↗</span></button>
+          </div>
+          <button class="profile-button" data-action="profile">
+            <span class="profile-avatar">A</span>
+            <span><strong>Alex Morgan</strong><small>Local demo profile</small></span>
+            <span class="profile-more">···</span>
+          </button>
+        </div>
+      </aside>
+
+      <main class="main-shell">
+        <header class="topbar">
+          <button class="mobile-menu icon-button" data-action="mobile-menu" aria-label="Open navigation">☰</button>
+          <div class="breadcrumb-title">
+            <div class="eyebrow"><span class="eyebrow-dot"></span> PRIVATE WORKSPACE</div>
+            <h1 id="pageTitle">My files</h1>
+          </div>
+          <div class="topbar-actions">
+            <label class="search-box">
+              <span class="search-icon" aria-hidden="true">⌕</span>
+              <input id="searchInput" type="search" placeholder="Search files and spaces" aria-label="Search files and spaces">
+              <kbd>⌘ K</kbd>
+            </label>
+            <button class="button button-quiet learn-button" data-action="network-model"><span class="spark">✳</span> Holochain model</button>
+            <button class="button button-primary" data-action="upload"><span class="button-plus">↑</span> Upload files</button>
+          </div>
+        </header>
+        <div class="mobile-scrim" id="mobileScrim"></div>
+        <section class="workspace-content" id="viewRoot" aria-live="polite"></section>
+        <footer class="page-footer">
+          <span><span class="footer-mark">◈</span> Kinspace is an independent Holochain app concept.</span>
+          <span>Demo data stays in this browser. Live agent sync is not connected.</span>
+        </footer>
+      </main>
+    </div>
+
+    <input id="fileInput" type="file" multiple hidden>
+    <dialog class="app-dialog" id="appDialog" aria-labelledby="dialogTitle"></dialog>
+    <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+    <div class="drop-overlay" id="dropOverlay"><div><span class="drop-icon">↑</span><strong>Drop files to add them</strong><small>They stay in this browser demo</small></div></div>
+  </body>
+</html>
