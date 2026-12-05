@@ -1,0 +1,16 @@
+manifest_version: "0"
+name: kinspace
+description: Agent-centric file metadata sharing over a Holochain DHT.
+roles:
+  - name: kinspace
+    provisioning:
+      strategy: create
+      deferred: false
+    dna:
+      path: ../dna/workdir/kinspace.dna
+      modifiers:
+        network_seed: "kinspace-public-v1"
+        properties: null
+      installed_hash: null
+      clone_limit: 0
+allow_deferred_memproofs: false
