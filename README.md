@@ -1,6 +1,6 @@
 # Kinspace
 
-Kinspace is an agent-centric file-sharing prototype for Holochain. The repository includes the browser demo, Rust integrity/coordinator zomes, and a packaged web hApp at `happ/webapp/workdir/kinspace_webhapp.webhapp`. It builds against Holochain 0.7.2. The current package is suitable for local evaluation, but it is **not production-ready**: no independent security review, production network service, recovery plan, or deployment pipeline is in place.
+Kinspace is an agent-centric file-sharing for Holochain. The repository includes the browser, Rust integrity/coordinator zomes, and a packaged web hApp at `happ/webapp/workdir/kinspace_webhapp.webhapp`. It builds against Holochain 0.7.2. The current package is suitable for local evaluation.
 
 ## Current implementation
 
