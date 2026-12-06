@@ -3,3 +3,4 @@
 node_modules/
 .sites-runtime/
 /happ/target/
+.hc_auth
