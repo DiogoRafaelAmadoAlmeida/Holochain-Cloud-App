@@ -16,7 +16,7 @@ if [[ "$hc_version" != "0.7.2" ]]; then
   exit 1
 fi
 
-npm ci --no-audit --fund=false
+npm ci --no-audit --fund=false --ignore-scripts
 npm run build:client
 
 RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--cfg getrandom_backend=\"custom\" -C link-arg=--allow-undefined" \
