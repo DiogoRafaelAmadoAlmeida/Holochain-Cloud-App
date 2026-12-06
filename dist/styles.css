@@ -248,6 +248,7 @@ kbd { padding: 3px 5px; border: 1px solid #e4e9e6; border-radius: 4px; color: #8
 .model-banner p { margin: 4px 0 0; color: #728178; font-size: 10px; line-height: 1.5; }
 
 .app-dialog { width: min(530px, calc(100vw - 32px)); max-width: 530px; max-height: min(82vh, 780px); padding: 0; overflow: auto; border: 1px solid #dfe7e2; border-radius: 15px; color: var(--ink); background: #fff; box-shadow: 0 24px 80px rgba(18,42,30,.25); }
+.app-dialog.menu-dialog { width: min(340px, calc(100vw - 32px)); max-width: 340px; max-height: none; }
 .app-dialog::backdrop { background: rgba(13,31,23,.44); backdrop-filter: blur(2px); }
 .dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 21px 14px; border-bottom: 1px solid #edf1ef; }
 .dialog-head h2 { margin: 0; font: 700 17px "Manrope",sans-serif; letter-spacing: -.3px; }
@@ -371,3 +372,17 @@ kbd { padding: 3px 5px; border: 1px solid #e4e9e6; border-radius: 4px; color: #8
 @media (prefers-reduced-motion: reduce) {
   *, *:before, *:after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+.chain-spaces { margin: 20px 0 32px; }
+.chain-space-card { min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.chain-space-card h3 { margin: 14px 0 6px; }
+.chain-space-card p { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.chain-space-card .space-card-bottom { justify-content: flex-start; gap: 8px; }
+.member-list { display: grid; gap: 6px; margin: 14px 0; }
+.member-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; border-radius: 8px; background: var(--surface-raised, #f7f8f6); font-size: 11px; }
+.member-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chain-spaces .section-heading { align-items: center; }
+.chain-spaces > .text-button { margin-top: 12px; }
+.agent-key-box { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin: 14px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--muted); font-size: 11px; }
+.agent-key-box code { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { .agent-key-box { grid-template-columns: 1fr auto; } .agent-key-box code { grid-row: 2; } }
