@@ -1,0 +1,20 @@
+services:
+  bootstrap:
+    image: ghcr.io/holochain/kitsune2_bootstrap_srv:v0.5.0
+    command:
+      - kitsune2-bootstrap-srv
+      - --production
+      - --listen
+      - "[::]:443"
+      - --tls-cert
+      - /etc/letsencrypt/live/bootstrap.example.org/fullchain.pem
+      - --tls-key
+      - /etc/letsencrypt/live/bootstrap.example.org/privkey.pem
+    environment:
+      RUST_LOG: info
+    ports:
+      - "443:443/tcp"
+      - "7842:7842/udp"
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    restart: unless-stopped
