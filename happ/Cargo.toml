@@ -3,8 +3,9 @@ members = ["zomes/integrity/files", "zomes/coordinator/files"]
 resolver = "2"
 
 [workspace.dependencies]
-hdk = "=0.7.1"
-hdi = "=0.8.1"
+hdk = "=0.7.2"
+hdi = { version = "=0.8.2", features = ["unstable-functions"] }
+holochain_serialized_bytes = "=0.0.57"
 serde = { version = "1", features = ["derive"] }
 
 [profile.release]
