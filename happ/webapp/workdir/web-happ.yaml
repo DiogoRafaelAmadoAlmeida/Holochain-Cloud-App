@@ -2,5 +2,5 @@ manifest_version: "0"
 name: kinspace_webhapp
 ui:
   path: ./ui/ui.zip
-happ_manifest:
+happ:
   path: ../../workdir/kinspace.happ
