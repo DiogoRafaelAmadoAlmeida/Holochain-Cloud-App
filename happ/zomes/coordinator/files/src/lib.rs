@@ -1,9 +1,10 @@
 use hdk::prelude::*;
 use kinspace_integrity::{AgentEncryptionKey, EncryptedChunk, EntryTypes, FileManifest, Invite, KeyEnvelope, LinkTypes, Membership, Space};
+use sha2::{Digest, Sha256};
 
-const CHUNK_BYTES: usize = 24 * 1024;
+const CHUNK_BYTES: usize = 256 * 1024;
 const MAX_FILE_BYTES: usize = 10 * 1024 * 1024;
-const MAX_CHUNK_COUNT: usize = 427;
+const MAX_CHUNK_COUNT: usize = 40;
 
 fn space_key_ref(space_hash: &ActionHash, space_id: &str, epoch: u32) -> XSalsa20Poly1305KeyRef {
     XSalsa20Poly1305KeyRef::from(format!("kinspace-space-{}-{}-epoch-{}", space_hash, space_id, epoch).into_bytes())
@@ -221,6 +222,10 @@ pub fn upload_file(input: UploadInput) -> ExternResult<ActionHash> {
     if !valid_id || !valid_name || !valid_mime || !valid_hash {
         return Err(wasm_error!(WasmErrorInner::Guest("Invalid file metadata".into())));
     }
+    let actual_hash = format!("sha256:{:x}", Sha256::digest(&input.bytes));
+    if !actual_hash.eq_ignore_ascii_case(&input.content_hash) {
+        return Err(wasm_error!(WasmErrorInner::Guest("Content hash does not match the uploaded bytes".into())));
+    }
     let space_record = get(input.space_hash.clone(), GetOptions::default())?.ok_or(wasm_error!(WasmErrorInner::Guest("Space not found".into())))?;
     let space = space_record.entry().to_app_option::<Space>().map_err(|error| wasm_error!(error))?.ok_or(wasm_error!(WasmErrorInner::Guest("Invalid space record".into())))?;
     if space.id != input.space_id || space.epoch != input.epoch {
@@ -254,7 +259,7 @@ pub fn upload_file(input: UploadInput) -> ExternResult<ActionHash> {
         let hash = create_entry(EntryTypes::EncryptedChunk(chunk))?;
         chunk_hashes.push(hash);
     }
-    let manifest = FileManifest { id: input.id.clone(), space_hash: input.space_hash, space_id: input.space_id.clone(), epoch: input.epoch, membership_hash: input.membership_hash, name: input.name, mime_type: input.mime_type, size: input.bytes.len() as u64, chunk_count: chunk_hashes.len() as u32, chunk_hashes, content_hash: input.content_hash, owner: agent_info()?.agent_initial_pubkey, created_at: sys_time()? };
+    let manifest = FileManifest { id: input.id.clone(), space_hash: input.space_hash, space_id: input.space_id.clone(), epoch: input.epoch, membership_hash: input.membership_hash, name: input.name, mime_type: input.mime_type, size: input.bytes.len() as u64, chunk_count: chunk_hashes.len() as u32, chunk_hashes, content_hash: actual_hash, owner: agent_info()?.agent_initial_pubkey, created_at: sys_time()? };
     let manifest_hash = create_entry(EntryTypes::FileManifest(manifest))?;
     link_record(Path::from(format!("kinspace.files.{}.{}", input.space_id, input.epoch)).path_entry_hash()?, manifest_hash.clone(), LinkTypes::SpaceFiles)?;
     Ok(manifest_hash)
@@ -279,11 +284,18 @@ pub fn download_file(input: DownloadInput) -> ExternResult<Vec<u8>> {
     let manifest_action = input.manifest_hash;
     let manifest_record = get(manifest_action.clone(), GetOptions::default())?.ok_or(wasm_error!(WasmErrorInner::Guest("File manifest not found".into())))?;
     let manifest = manifest_record.entry().to_app_option::<FileManifest>().map_err(|error| wasm_error!(error))?.ok_or(wasm_error!(WasmErrorInner::Guest("Invalid manifest".into())))?;
+    if manifest.size == 0 || manifest.size > MAX_FILE_BYTES as u64 || manifest.chunk_count == 0
+        || manifest.chunk_count as usize > MAX_CHUNK_COUNT
+        || manifest.chunk_count as usize != manifest.chunk_hashes.len() {
+        return Err(wasm_error!(WasmErrorInner::Guest("File manifest exceeds supported size or chunk limits".into())));
+    }
     let mut chunks: Vec<(u32, XSalsa20Poly1305EncryptedData)> = Vec::new();
     for chunk_hash in manifest.chunk_hashes.iter() {
         let record = get(chunk_hash.clone(), GetOptions::default())?.ok_or(wasm_error!(WasmErrorInner::Guest("An encrypted chunk is not available from the DHT".into())))?;
         let chunk = record.entry().to_app_option::<EncryptedChunk>().map_err(|error| wasm_error!(error))?.ok_or(wasm_error!(WasmErrorInner::Guest("Manifest points to a non-chunk record".into())))?;
-        if chunk.file_id != manifest.id || record.action().author() != manifest_record.action().author() {
+        if chunk.file_id != manifest.id || chunk.space_hash != manifest.space_hash || chunk.space_id != manifest.space_id
+            || chunk.epoch != manifest.epoch || chunk.membership_hash != manifest.membership_hash
+            || chunk.index >= manifest.chunk_count || record.action().author() != manifest_record.action().author() {
             return Err(wasm_error!(WasmErrorInner::Guest("Chunk does not belong to this manifest".into())));
         }
         chunks.push((chunk.index, chunk.ciphertext));
@@ -299,5 +311,9 @@ pub fn download_file(input: DownloadInput) -> ExternResult<Vec<u8>> {
         } else { return Err(wasm_error!(WasmErrorInner::Guest(format!("Could not decrypt chunk {}", index)))); }
     }
     if output.len() as u64 != manifest.size { return Err(wasm_error!(WasmErrorInner::Guest("Decrypted size does not match the manifest".into()))); }
+    let actual_hash = format!("sha256:{:x}", Sha256::digest(&output));
+    if !actual_hash.eq_ignore_ascii_case(&manifest.content_hash) {
+        return Err(wasm_error!(WasmErrorInner::Guest("Decrypted file failed its SHA-256 integrity check".into())));
+    }
     Ok(output)
 }
