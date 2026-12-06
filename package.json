@@ -11,7 +11,7 @@
     "build:client": "esbuild src/holochain-client-entry.js --bundle --format=iife --outfile=dist/holochain-client.js"
   },
   "dependencies": {
-    "@holochain/client": "0.21.0",
+    "@holochain/client": "0.21.1",
     "buffer": "6.0.3"
   },
   "devDependencies": {
