@@ -72,6 +72,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(47, 134, 97,
 .offline-dot { width: 7px; height: 7px; border-radius: 50%; background: #e3b46c; box-shadow: 0 0 0 4px rgba(227,180,108,.12); }
 .network-card strong { display: block; color: #e8f0ec; font-size: 12px; font-weight: 600; }
 .network-card p { margin: 4px 0 11px; color: #90a49a; font-size: 11px; }
+.network-card small { display: block; margin-top: 9px; color: #90a49a; font-size: 10px; line-height: 1.4; }
 .network-card button { padding: 0; border: 0; color: #aae4bf; background: none; font-size: 11px; font-weight: 600; }
 .network-card button span { margin-left: 3px; font-size: 14px; }
 .dht-panel { margin-top: 20px; padding: 20px; border: 1px solid #dfe7e2; border-radius: 12px; background: #fff; }

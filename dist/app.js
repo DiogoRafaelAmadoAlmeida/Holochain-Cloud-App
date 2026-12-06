@@ -34,6 +34,9 @@
     chainInvites: [],
     agentEncryptionKey: null
   };
+  var dhtRefreshTimer = null;
+  var dhtRefreshInFlight = false;
+  var DHT_REFRESH_INTERVAL_MS = 5000;
   var dialog = document.getElementById("appDialog");
   var viewRoot = document.getElementById("viewRoot");
   var fileInput = document.getElementById("fileInput");
@@ -332,7 +335,9 @@
     var workspaceMode = document.getElementById("workspaceMode");
     var footerStatus = document.getElementById("footerStorageStatus");
     var connectorButton = document.querySelector('[data-action="connect-conductor"]');
+    var syncStatus = document.getElementById("syncStatus");
     if (status) status.textContent = state.conductor ? "Connected · " + state.dhtFiles.length + " DHT records" : "Not connected";
+    if (syncStatus) syncStatus.textContent = state.conductor ? (state.syncState === "error" ? "Refresh failed · retrying" : "Live refresh · every 5 seconds") : "Browser-only demo · no DHT sync";
     if (workspaceMode) workspaceMode.textContent = state.conductor ? "Holochain connected" : "Browser demo";
     if (footerStatus) footerStatus.textContent = state.conductor ? "Private uploads stay in this browser. Shared files are encrypted and published as DHT chunks; manifest details are public." : "File bytes stay in this browser. Shared DHT transfer is available through the local Holochain app.";
     if (connectorButton) {
@@ -391,17 +396,23 @@
         throw error;
       });
     }).then(function (connection) {
+      startDhtRefresh();
       dialog.close();
       render();
       toast("Connected to " + (connection.appId || "Kinspace") + ". DHT file records: " + state.dhtFiles.length + ".");
     }).catch(function (error) {
       if (button) { button.disabled = false; button.textContent = "Try connection again"; }
+      state.conductor = null;
+      render();
       var detail = error && error.message ? error.message : "No matching local hApp runtime was found.";
       toast("Could not connect: " + detail);
     });
   }
   async function refreshHolochainState() {
-    if (!state.conductor) return;
+    if (!state.conductor || dhtRefreshInFlight) return;
+    dhtRefreshInFlight = true;
+    var connection = state.conductor;
+    try {
     state.agentEncryptionKey = await state.conductor.publishEncryptionKey();
     state.chainSpaces = await state.conductor.listSpaces();
     state.chainInvites = await state.conductor.listMyInvites();
@@ -413,8 +424,38 @@
       space.myMembershipHash = ownMembership ? ownMembership.membershipHash : null;
     }
     state.dhtFiles = await state.conductor.listFiles();
+    state.syncState = "online";
     render();
+    } catch (error) {
+      state.syncState = "error";
+      render();
+      if (state.conductor === connection && /closed|disconnect|socket|websocket/i.test(error && error.message || "")) {
+        stopDhtRefresh();
+        state.conductor = null;
+        state.syncState = "offline";
+        render();
+      }
+      throw error;
+    } finally {
+      dhtRefreshInFlight = false;
+    }
   }
+  function startDhtRefresh() {
+    stopDhtRefresh();
+    dhtRefreshTimer = window.setInterval(function () {
+      if (document.visibilityState === "hidden" || dhtRefreshInFlight) return;
+      refreshHolochainState().catch(function (error) { console.warn("Live DHT refresh failed", error); });
+    }, DHT_REFRESH_INTERVAL_MS);
+  }
+  function stopDhtRefresh() {
+    if (dhtRefreshTimer !== null) window.clearInterval(dhtRefreshTimer);
+    dhtRefreshTimer = null;
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && state.conductor) {
+      refreshHolochainState().catch(function (error) { console.warn("DHT refresh after tab activation failed", error); });
+    }
+  });
   function refreshDht() {
     refreshHolochainState().then(function () {
       toast("Refreshed " + state.chainSpaces.length + " spaces, " + state.chainInvites.length + " invitations, and " + state.dhtFiles.length + " files.");

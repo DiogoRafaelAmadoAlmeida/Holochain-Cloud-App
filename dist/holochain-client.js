@@ -5722,6 +5722,7 @@
   var SignalType;
   (function(SignalType2) {
     SignalType2["App"] = "app";
+    SignalType2["AppDirect"] = "app_direct";
     SignalType2["System"] = "system";
   })(SignalType || (SignalType = {}));
 
@@ -5736,7 +5737,7 @@
     throw new HolochainError("DeserializationError", `Encountered map with unsupported key type (expected string, number, or Uint8Array HoloHash): ${JSON.stringify(key)}`);
   };
   function assertHolochainSignal(signal) {
-    if (typeof signal === "object" && signal !== null && "type" in signal && "value" in signal && [SignalType.App, SignalType.System].some((type) => signal.type === type)) {
+    if (typeof signal === "object" && signal !== null && "type" in signal && "value" in signal && [SignalType.App, SignalType.AppDirect, SignalType.System].some((type) => signal.type === type)) {
       return;
     }
     throw new HolochainError("UnknownSignalFormat", `incoming signal has unknown signal format ${JSON.stringify(signal, null, 4)}`);
@@ -5745,6 +5746,18 @@
     assertHolochainSignal(rawSignal);
     if (rawSignal.type === SignalType.System) {
       return { type: SignalType.System, value: rawSignal.value };
+    }
+    if (rawSignal.type === SignalType.AppDirect) {
+      return {
+        type: SignalType.AppDirect,
+        value: {
+          cell_id: rawSignal.value.cell_id,
+          from_agent: rawSignal.value.from_agent,
+          // Rust serializes the opaque `Vec<u8>` payload as a msgpack array of
+          // integers. Hand callers bytes either way.
+          signal: Uint8Array.from(rawSignal.value.signal)
+        }
+      };
     }
     const encodedAppSignal = rawSignal.value;
     const signal = {
@@ -9560,6 +9573,13 @@
      */
     grantZomeCallCapability = this._requester("grant_zome_call_capability");
     /**
+     * Grant agents the capability to send direct signals to a cell.
+     *
+     * Unlike {@link AppWebsocket.grantDirectSignalCapability}, any installed
+     * cell may be targeted. Returns the action hash of the committed grant.
+     */
+    grantDirectSignalCapability = this._requester("grant_direct_signal_capability");
+    /**
      * Revoke a zome call capability for an agent, which was previously granted
      * using {@link AdminWebsocket.grantZomeCallCapability}.
      */
@@ -9587,8 +9607,10 @@
         cell_id: cellId,
         cap_grant: {
           tag: "zome-call-signing-key",
-          functions,
-          access: {
+          grant: {
+            functions
+          },
+          constraint: {
             type: "assigned",
             value: {
               secret: capSecret,
@@ -9659,8 +9681,8 @@
      * Decode a signal delivered by the plugin and emit it. The bytes are the same
      * the websocket carries, so this reuses the shared `decodeSignal` helper
      * (src/api/app/decode.ts): app signals have their inner payload decoded;
-     * system signals pass through. Malformed signals throw, exactly as on the
-     * websocket path.
+     * direct signals carry their payload as bytes; system signals pass through.
+     * Malformed signals throw, exactly as on the websocket path.
      */
     handleSignalBytes(bytes) {
       this.emit("signal", decodeSignal(decode(bytes))).catch(console.error);
@@ -12399,6 +12421,8 @@
     getCountersigningSessionStateRequester;
     abandonCountersigningSessionRequester;
     publishCountersigningSessionRequester;
+    sendDirectSignalRequester;
+    grantDirectSignalCapabilityRequester;
     constructor(client, appInfo, callZomeTransform, defaultTimeout) {
       this.client = client;
       this.myPubKey = appInfo.agent_pub_key;
@@ -12421,6 +12445,8 @@
       this.getCountersigningSessionStateRequester = _AppWebsocket.requester(this.client, "get_countersigning_session_state", this.defaultTimeout);
       this.abandonCountersigningSessionRequester = _AppWebsocket.requester(this.client, "abandon_countersigning_session", this.defaultTimeout);
       this.publishCountersigningSessionRequester = _AppWebsocket.requester(this.client, "publish_countersigning_session", this.defaultTimeout);
+      this.sendDirectSignalRequester = _AppWebsocket.requester(this.client, "send_direct_signal", this.defaultTimeout, sendDirectSignalTransform);
+      this.grantDirectSignalCapabilityRequester = _AppWebsocket.requester(this.client, "grant_direct_signal_capability", this.defaultTimeout);
       Object.getOwnPropertyNames(Emittery.prototype).forEach((name) => {
         const to_bind = this.emitter[name];
         if (typeof to_bind === "function") {
@@ -12709,6 +12735,44 @@
       return this.publishCountersigningSessionRequester(args);
     }
     /**
+     * Send a signal directly to other agents, without running any zome code on
+     * either side.
+     *
+     * Each recipient only accepts the signal if it has committed a direct
+     * signal capability grant that permits this app's agent, see
+     * {@link AppWebsocket.grantDirectSignalCapability} and
+     * {@link AdminWebsocket.grantDirectSignalCapability}. If the recipients'
+     * grant carries a secret, pass it as `cap_secret`. Delivery is best effort:
+     * a resolved promise means the conductor accepted the request, not that any
+     * recipient got the signal. Recipients receive it as a
+     * {@link SignalType.AppDirect} signal through {@link AppWebsocket.on}.
+     *
+     * @param args - The network, recipients, payload and optional cap secret.
+     * @param timeout - A timeout to override the default.
+     */
+    async sendDirectSignal(args, timeout) {
+      return this.sendDirectSignalRequester(args, timeout);
+    }
+    /**
+     * Grant other agents the capability to send direct signals to a cell of
+     * this app.
+     *
+     * Commits a direct signal capability grant to the source chain of
+     * `cell_id`, no coordinator zome needed. The cell must belong to the app
+     * this connection is authenticated for; a request for any other cell is
+     * rejected and commits nothing. A grant whose constraint carries a secret
+     * is only satisfied by a {@link AppWebsocket.sendDirectSignal} call that
+     * offers that secret as `cap_secret`.
+     *
+     * @param args - The cell, a tag to find the grant by later, and who may
+     * use it.
+     * @param timeout - A timeout to override the default.
+     * @returns The action hash of the committed grant.
+     */
+    async grantDirectSignalCapability(args, timeout) {
+      return this.grantDirectSignalCapabilityRequester(args, timeout);
+    }
+    /**
      * Register an event listener for signals.
      *
      * @param eventName - Event name to listen to (currently only "signal").
@@ -12735,6 +12799,15 @@
       }
     },
     output: (response) => decode(response)
+  };
+  var sendDirectSignalTransform = {
+    input: (request) => ({
+      dna_hash: request.dna_hash,
+      agents: request.agents,
+      signal: Array.from(request.signal),
+      cap_secret: request.cap_secret ?? null
+    }),
+    output: () => void 0
   };
   var signZomeCall = async (request) => {
     const signingCredentialsForCell = getSigningCredentials(request.cell_id);
@@ -12814,36 +12887,26 @@
   function getChainOpType(op) {
     return Object.keys(op)[0];
   }
+  function getChainOpSignedAction(op) {
+    const value = Object.values(op)[0];
+    return Array.isArray(value) ? value[0] : value;
+  }
   function getChainOpAction(op) {
-    const opType = getChainOpType(op);
-    const action = Object.values(op)[0][1];
-    if (opType === ChainOpType.CreateLink) {
-      return {
-        type: "CreateLink",
-        ...action
-      };
-    }
-    if (opType === ChainOpType.UpdateEntry || opType === ChainOpType.UpdateRecord) {
-      return {
-        type: "Update",
-        ...action
-      };
-    }
-    if (action.author)
-      return action;
-    else {
-      const actionType = Object.keys(action)[0];
-      return {
-        type: actionType,
-        ...action[actionType]
-      };
-    }
+    return getChainOpSignedAction(op).data;
   }
   function getChainOpEntry(op) {
-    return Object.values(op)[0][2];
+    const value = Object.values(op)[0];
+    if (!Array.isArray(value)) {
+      return void 0;
+    }
+    const opEntry = value[1];
+    if (typeof opEntry === "object" && opEntry !== null && OpEntryType.Present in opEntry) {
+      return opEntry[OpEntryType.Present];
+    }
+    return void 0;
   }
   function getChainOpSignature(op) {
-    return Object.values(op)[0][1];
+    return getChainOpSignedAction(op).signature;
   }
 
   // node_modules/@holochain/client/lib/hdk/entry.js
