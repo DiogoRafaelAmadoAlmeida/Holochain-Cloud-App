@@ -9,7 +9,6 @@ command -v rustc >/dev/null || { echo "rustc is required (install the pinned Rus
 command -v hc >/dev/null || { echo "hc is required (run inside the Holochain development environment)." >&2; exit 1; }
 command -v zip >/dev/null || { echo "zip is required to package the web UI." >&2; exit 1; }
 command -v npm >/dev/null || { echo "npm is required to build the bundled Holochain client." >&2; exit 1; }
-command -v zip >/dev/null || { echo "zip is required to package the web UI." >&2; exit 1; }
 
 hc_version="$(hc --version 2>/dev/null | sed -n 's/^holochain_cli //p')"
 if [[ "$hc_version" != "0.7.2" ]]; then
@@ -21,7 +20,7 @@ npm ci --no-audit --fund=false
 npm run build:client
 
 RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--cfg getrandom_backend=\"custom\" -C link-arg=--allow-undefined" \
-  cargo build --manifest-path happ/Cargo.toml --release --target wasm32-unknown-unknown
+  cargo build --locked --manifest-path happ/Cargo.toml --release --target wasm32-unknown-unknown
 hc dna pack happ/dna/workdir
 hc app pack happ/workdir
 mkdir -p happ/webapp/workdir/ui
