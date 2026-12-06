@@ -10,3 +10,5 @@ coordinator:
   zomes:
     - name: files
       path: ../../target/wasm32-unknown-unknown/release/kinspace_files.wasm
+      dependencies:
+        - name: files_integrity
