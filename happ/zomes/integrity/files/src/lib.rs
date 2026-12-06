@@ -2,10 +2,10 @@ use hdi::prelude::*;
 
 const MAX_NAME: usize = 180;
 const MAX_ID: usize = 96;
-const MAX_CHUNK_BYTES: usize = 24 * 1024 + 128;
-const CHUNK_BYTES: u64 = 24 * 1024;
+const MAX_CHUNK_BYTES: usize = 256 * 1024 + 128;
+const CHUNK_BYTES: u64 = 256 * 1024;
 const MAX_FILE_BYTES: u64 = 10 * 1024 * 1024;
-const MAX_CHUNK_COUNT: u32 = 427;
+const MAX_CHUNK_COUNT: u32 = 40;
 
 #[hdk_entry_helper]
 #[derive(Clone, PartialEq)]
