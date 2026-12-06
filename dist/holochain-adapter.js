@@ -43,6 +43,10 @@
           return call("list_files", null).then(function (items) {
             return (items || []).map(function (item) {
               item.manifest.ownerKey = b64(item.manifest.owner);
+              item.manifest.name = item.name;
+              item.manifest.mime_type = item.mime_type;
+              item.manifest.size = item.size;
+              item.manifest.content_hash = item.content_hash;
               return { actionHash: b64(item.action_hash), manifest: item.manifest };
             });
           });
