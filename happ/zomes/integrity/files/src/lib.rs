@@ -1,10 +1,7 @@
 use hdi::prelude::*;
 
-const MAX_NAME: usize = 180;
 const MAX_ID: usize = 96;
 const MAX_CHUNK_BYTES: usize = 256 * 1024 + 128;
-const CHUNK_BYTES: u64 = 256 * 1024;
-const MAX_FILE_BYTES: u64 = 10 * 1024 * 1024;
 const MAX_CHUNK_COUNT: u32 = 40;
 
 #[hdk_entry_helper]
@@ -72,12 +69,9 @@ pub struct FileManifest {
     pub space_id: String,
     pub epoch: u32,
     pub membership_hash: ActionHash,
-    pub name: String,
-    pub mime_type: String,
-    pub size: u64,
+    pub encrypted_metadata: holochain_integrity_types::prelude::XSalsa20Poly1305EncryptedData,
     pub chunk_count: u32,
     pub chunk_hashes: Vec<ActionHash>,
-    pub content_hash: String,
     pub owner: AgentPubKey,
     pub created_at: Timestamp,
 }
@@ -330,12 +324,11 @@ fn validate_key_envelope(envelope: &KeyEnvelope, author: &AgentPubKey) -> Extern
 }
 
 fn validate_manifest(manifest: &FileManifest, author: &AgentPubKey) -> ExternResult<ValidateCallbackResult> {
-    let expected_chunks = manifest.size.saturating_add(CHUNK_BYTES - 1) / CHUNK_BYTES;
-    let valid_fields = valid_id(&manifest.id) && valid_id(&manifest.space_id) && valid_name(&manifest.name)
-        && manifest.size > 0 && manifest.size <= MAX_FILE_BYTES
-        && manifest.chunk_count as u64 == expected_chunks && manifest.chunk_count as usize == manifest.chunk_hashes.len()
-        && manifest.chunk_count <= MAX_CHUNK_COUNT && valid_mime_type(&manifest.mime_type)
-        && valid_sha256(&manifest.content_hash) && manifest.owner == *author;
+    let metadata_bytes = manifest.encrypted_metadata.as_encrypted_data_ref().len();
+    let valid_fields = valid_id(&manifest.id) && valid_id(&manifest.space_id)
+        && manifest.chunk_count > 0 && manifest.chunk_count <= MAX_CHUNK_COUNT
+        && manifest.chunk_count as usize == manifest.chunk_hashes.len()
+        && metadata_bytes >= 16 && metadata_bytes <= 1024 && manifest.owner == *author;
     if !valid_fields { return Ok(ValidateCallbackResult::Invalid("Invalid file manifest fields".into())); }
     let space_record = must_get_valid_record(manifest.space_hash.clone())?;
     let Some(space) = space_record.entry().to_app_option::<Space>().map_err(|error| wasm_error!(error))? else {
@@ -403,14 +396,6 @@ fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= MAX_ID && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 fn valid_name(name: &str) -> bool {
-    !name.trim().is_empty() && name.chars().count() <= MAX_NAME
+    !name.trim().is_empty() && name.chars().count() <= 180
         && name.chars().all(|character| !character.is_control() && character != '/' && character != '\\')
-}
-fn valid_mime_type(value: &str) -> bool {
-    !value.is_empty() && value.len() <= 127 && value.bytes().all(|byte| {
-        byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b'.' | b'+' | b'-')
-    }) && value.matches('/').count() == 1 && !value.starts_with('/') && !value.ends_with('/')
-}
-fn valid_sha256(hash: &str) -> bool {
-    hash.len() == 71 && hash.starts_with("sha256:") && hash[7..].bytes().all(|byte| byte.is_ascii_hexdigit())
 }
