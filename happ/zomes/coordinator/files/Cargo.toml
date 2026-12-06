@@ -11,3 +11,4 @@ hdk = { workspace = true }
 kinspace_integrity = { package = "kinspace_integrity", path = "../../integrity/files" }
 holochain_serialized_bytes = { workspace = true }
 serde = { workspace = true }
+sha2 = "=0.10.9"
